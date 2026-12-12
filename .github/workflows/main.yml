@@ -1,22 +1,49 @@
-name: Build APK
+name: Build Kasira APK
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Ekstrak Kasira.zip
+        run: |
+          rm -rf proj && mkdir proj
+          unzip -q Kasira.zip -d proj
+          ls proj
+
+      - name: Isi konfigurasi dari Secrets (opsional)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          WA_NUMBER: ${{ secrets.WA_NUMBER }}
+        run: |
+          F=proj/app/src/main/assets/index.html
+          [ -n "$SUPABASE_URL" ] && sed -i "s|URL:\"\"|URL:\"$SUPABASE_URL\"|" $F
+          [ -n "$SUPABASE_KEY" ] && sed -i "s|KEY:\"\"|KEY:\"$SUPABASE_KEY\"|" $F
+          [ -n "$WA_NUMBER" ] && sed -i "s|62XXXXXXXXXX|$WA_NUMBER|" $F
+          true
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - run: gradle assembleDebug --no-daemon
+
+      - name: Build APK
+        working-directory: proj
+        run: gradle assembleDebug --no-daemon
+
       - uses: actions/upload-artifact@v4
         with:
           name: Kasira-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: proj/app/build/outputs/apk/debug/*.apk
+          
